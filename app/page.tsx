@@ -1,69 +1,150 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import { Plus } from "lucide-react";
+import { AnalyticsCards } from "@/components/dashboard/AnalyticsCards";
+import {
+  AnalyticsCardsSkeleton,
+  RecentProjectsTableSkeleton,
+  RevenueChartSkeleton,
+} from "@/components/dashboard/DashboardSkeletons";
+import { Header } from "@/components/dashboard/Header";
+import { RecentProjectsTable } from "@/components/dashboard/RecentProjectsTable";
+import { RevenueChart } from "@/components/dashboard/RevenueChart";
+import { Sidebar } from "@/components/dashboard/Sidebar";
+import type {
+  AnalyticsMetric,
+  NavSection,
+  ProjectItem,
+  RevenuePoint,
+  RevenueYear,
+} from "@/lib/types/dashboard";
 
 export default function Home() {
+  const router = useRouter();
+  const [activeNav, setActiveNav] = useState<NavSection>("Dashboard");
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+  const [userName, setUserName] = useState("Loading...");
+  const [userRole, setUserRole] = useState<"admin" | "client">("client");
+  const [metrics, setMetrics] = useState<AnalyticsMetric[]>([]);
+  const [revenueByYear, setRevenueByYear] = useState<
+    Record<RevenueYear, RevenuePoint[]>
+  >({
+    "2026": [],
+    "2025": [],
+  });
+  const [recentProjects, setRecentProjects] = useState<ProjectItem[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/dashboard")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json) return;
+        if (json.user) {
+          setUserName(json.user.fullName ?? "User");
+          setUserRole(json.user.role === "admin" ? "admin" : "client");
+        }
+        setMetrics(json.metrics ?? []);
+        setRevenueByYear(json.revenueByYear ?? { "2026": [], "2025": [] });
+        setRecentProjects(json.recentProjects ?? []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const isAdmin = userRole === "admin";
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="min-h-screen bg-[#f5f7fa] text-slate-800 transition-colors dark:bg-slate-950 dark:text-slate-100">
+      <div className="flex min-h-screen">
+        <Sidebar
+          activeNav={activeNav}
+          onSelectNav={setActiveNav}
+          mobileOpen={mobileOpen}
+          onCloseMobile={() => setMobileOpen(false)}
+          userName={userName}
+          userRole={userRole}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <main className="min-w-0 flex-1">
+          <Header
+            activeNav={activeNav}
+            onOpenMobile={() => setMobileOpen(true)}
+            userName={userName}
+            userRole={userRole}
+          />
+
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+            className="mx-auto max-w-7xl p-5 sm:p-8"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+            <div className="relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-r from-[#123B5D] via-[#174d78] to-[#0d9488] p-6 text-white shadow-xl shadow-[#123B5D]/15 sm:p-8">
+              <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#14B8A6]/30 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-16 left-20 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+
+              <div className="relative flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-teal-100 backdrop-blur-sm">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#14B8A6]" />
+                    {isAdmin ? "Admin Workspace" : "Client Portal"}
+                  </p>
+                  <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                    {isAdmin ? "Dashboard Overview" : "My Dashboard"}
+                  </h1>
+                  <p className="mt-1.5 text-sm text-blue-100/90">
+                    {isAdmin
+                      ? "Real-time overview of your clients, projects, and revenue."
+                      : "Track the status of your assigned projects and invoices."}
+                  </p>
+                </div>
+
+                {isAdmin && (
+                  <Link
+                    href="/projects"
+                    className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#123B5D] shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-teal-50 hover:shadow-xl active:translate-y-0"
+                  >
+                    <Plus size={18} />
+                    Add New Project
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {loading ? (
+              <>
+                <AnalyticsCardsSkeleton />
+                <RevenueChartSkeleton />
+                <RecentProjectsTableSkeleton />
+              </>
+            ) : (
+              <>
+                <AnalyticsCards metrics={metrics} />
+                <RevenueChart dataByYear={revenueByYear} />
+                <RecentProjectsTable
+                  projects={recentProjects}
+                  onViewAll={() => router.push("/projects")}
+                />
+              </>
+            )}
+
+            <footer className="mt-8 text-center text-xs text-slate-400">
+              © 2026 Rabeeb Codes Technologies. All rights reserved.
+            </footer>
+          </motion.div>
+        </main>
+      </div>
     </div>
   );
 }

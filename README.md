@@ -1,36 +1,129 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Rabeeb Codes Technologies — Client Management Portal
 
-## Getting Started
+A modern, responsive, production-ready Client Management Portal built with **Next.js App Router**, **TypeScript**, **Tailwind CSS**, **Supabase**, **Recharts**, **Framer Motion**, **React Hook Form**, **Zod**, and **jsPDF**.
 
-First, run the development server:
+## Features Implemented
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Admin Dashboard (`/`)**: Live KPI analytics cards (`Total Clients`, `Total Revenue`, `Active Projects`), interactive Recharts monthly revenue chart (`2025` / `2026`), recent projects table, responsive mobile navigation, skeleton loaders, Framer Motion animations, and persistent **Light / Dark mode toggle**.
+- **Authentication & RBAC (`/login`, `/signup`, `/unauthorized`)**:
+  - Supabase Auth with Email/Password and Google OAuth callback (`/auth/callback`).
+  - Route protection middleware refreshing session cookies and redirecting unauthenticated requests to `/login`.
+  - Server-side role checks (`admin` vs `client`) on pages (`/clients` redirects clients to `/unauthorized`) and every API route (`401` / `403`).
+- **Client Management (`/clients`, Admin-only)**: Full CRUD powered by **React Hook Form + Zod**, server-side search by name/email, status filter, pagination, loading skeletons, and delete confirmation dialog.
+- **Project Tracker Kanban Board (`/projects`)**: 4 columns (`To Do`, `In Progress`, `Review`, `Completed`) with drag & drop (admin-only), **optimistic UI updates with automatic rollback on failure**, priority badges, deadlines, and **real Supabase Storage file uploads** (`PDF`, `PNG`, `JPG`, `WEBP`, `TXT`, `DOCX`, max 5 MB).
+- **Invoicing Module (`/invoices`)**: Saved invoice list (`Draft`, `Sent`, `Paid`), Create Invoice modal with dynamic line items, server-side subtotal/tax/total calculation, **inline status update (`PATCH`)**, delete with confirmation (`DELETE`), and **one-click PDF download** powered by `jsPDF`.
+- **Real-time Notifications**: Live Supabase Realtime subscription on `public.notifications`, automatically triggered when:
+  - A project's status changes (notifies the linked client + logs to `activity_logs`).
+  - A new client signs up (database trigger notifies all admins).
+
+## Tech Stack
+
+- **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Lucide React, Framer Motion
+- **Forms & Validation**: React Hook Form, `@hookform/resolvers`, Zod
+- **Charts**: Recharts
+- **PDF Generation**: jsPDF
+- **Backend / Database / Auth / Storage / Realtime**: Supabase PostgreSQL + `@supabase/ssr` + Row Level Security
+
+## Folder Structure
+
+```text
+rabeeb-client-portal/
+├── app/
+│   ├── api/
+│   │   ├── clients/          # GET (search/filter/paginate), POST, PATCH, DELETE
+│   │   ├── dashboard/        # Live KPI, chart & recent projects aggregation
+│   │   ├── invoices/         # GET, POST, PATCH status, DELETE
+│   │   └── projects/         # GET, POST, PATCH (+ notify), DELETE, upload (Storage)
+│   ├── auth/                 # OAuth callback & POST signout
+│   ├── clients/              # Admin-only Client Management page
+│   ├── invoices/             # Invoices page (admin full, client read + PDF)
+│   ├── login/                # Email/Password & Google sign-in
+│   ├── projects/             # Kanban board (admin edit/DnD, client view)
+│   ├── signup/               # Client signup (role locked to 'client')
+│   ├── unauthorized/         # 403 Access Denied page
+│   ├── layout.tsx            # Root layout + ThemeProvider
+│   └── page.tsx              # Live Dashboard Overview
+├── components/
+│   ├── clients/              # ClientsManager (RHF + Zod)
+│   ├── dashboard/            # Sidebar, Header, AnalyticsCards, RevenueChart, Table, Skeletons
+│   ├── invoices/             # InvoicesManager (PDF + status PATCH/DELETE)
+│   ├── notifications/        # NotificationBell (Supabase Realtime)
+│   ├── projects/             # KanbanBoard (DnD + Storage upload)
+│   └── theme/                # ThemeProvider & ThemeToggle
+├── lib/
+│   ├── auth/                 # Server-side session & role helper
+│   ├── data/                 # Legacy sample data (kept separate, unused by live dashboard)
+│   ├── pdf/                  # jsPDF invoice generator
+│   ├── supabase/             # browser, server & middleware clients
+│   ├── types/                # Dashboard UI types
+│   └── validations/          # Zod schemas (client, project, invoice)
+├── supabase/
+│   └── migrations/
+│       ├── 20261221000001_initial_schema.sql
+│       └── 20261222000001_storage_and_notifications.sql
+├── types/
+│   └── database.ts           # PostgreSQL TypeScript interfaces
+└── middleware.ts             # Route protection & cookie refresh
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Database Schema
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `profiles` — linked 1:1 with `auth.users`, role (`admin` | `client`), defaults to `client`
+- `clients` — client accounts linked optionally to `profiles.id` (`user_id`)
+- `projects` — linked to `clients`, Kanban status (`todo`, `in_progress`, `review`, `completed`), priority, deadline, `attachment_url`
+- `invoices` — linked to `clients` & optional `projects`, unique `invoice_number`, subtotal, tax, total, status (`draft`, `sent`, `paid`)
+- `invoice_items` — line items belonging to `invoices`
+- `activity_logs` — audit trail for status changes and actions
+- `notifications` — per-user real-time notifications (`supabase_realtime` enabled)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Setup Steps
 
-## Learn More
+1. **Install dependencies**
+   ```bash
+   npm install
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+2. **Configure environment variables**
+   Copy `.env.example` to `.env.local`:
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-publishable-key
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+3. **Apply Supabase SQL migrations** (in order) in **Supabase Dashboard → SQL Editor**:
+   1. `supabase/migrations/20261221000001_initial_schema.sql`
+   2. `supabase/migrations/20261222000001_storage_and_notifications.sql`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+4. **Promote your first admin user**
+   After signing up via `/signup`, run in SQL Editor:
+   ```sql
+   UPDATE public.profiles SET role = 'admin' WHERE email = 'your-admin@email.com';
+   ```
 
-## Deploy on Vercel
+5. **Run locally**
+   ```bash
+   npm run dev
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Security Notes
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Never commit `.env.local` or expose a Supabase `service_role` key in client code.
+- New signups always default to `'client'` via trigger; non-admins cannot escalate their own role.
+- All API routes validate sessions, roles, and Zod schemas server-side.
+- File uploads enforce a 5 MB limit and strict MIME allowlist on both client and server.
+- Invoice totals are calculated strictly on the server.
+
+## Screenshots
+
+- *(Add dashboard, Kanban board, clients CRUD, invoices PDF, and dark mode screenshots before final submission.)*
+
+## Demo Credentials
+
+- **Admin Account**: *(Add demo email/password before submission — do not commit real personal passwords)*
+- **Client Account**: *(Add demo email/password before submission)*
+
+## Known Limitations
+
+- Google OAuth requires enabling the Google provider in Supabase Dashboard → Authentication → Providers.
+- `middleware.ts` triggers a Next.js 16 deprecation notice recommending migration to `proxy.ts` in a future release.
+- New SQL migration `20261222000001_storage_and_notifications.sql` must be executed in Supabase SQL Editor to enable the `project-attachments` bucket and signup notification trigger.
